@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Galactic Tap: Spacebar Odyssey</title>
+    <style>
+        :root {
+            --bg: #050509;
+            --panel: #10101a;
+            --accent: #00f2ff;
+            --accent-dim: #00666b;
+            --text: #ffffff;
+            --text-dim: #888899;
+            --success: #39ff14;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg);
+            background-image: radial-gradient(white, rgba(255,255,255,.2) 2px, transparent 3px), radial-gradient(white, rgba(255,255,255,.15) 1px, transparent 2px), radial-gradient(white, rgba(255,255,255,.1) 2px, transparent 3px);
+            background-size: 550px 550px, 350px 350px, 250px 250px;
+            background-position: 0 0, 40px 60px, 130px 270px;
+            color: var(--text);
+            font-family: 'Courier New', Courier, monospace; /* Sci-fi feel */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        #game-container {
+            display: flex;
+            width: 900px;
+            height: 600px;
+            background: var(--panel);
+            border: 2px solid var(--accent-dim);
+            border-radius: 12px;
+            box-shadow: 0 0 30px rgba(0, 242, 255, 0.2);
+            overflow: hidden;
+        }
+
+        /* LEFT PANEL - Counter & Interaction */
+        #core-panel {
+            flex: 1;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            border-right: 1px solid #222;
+        }
+
+        #stats {
+            text-align: center;
+        }
+
+        .label {
+            color: var(--text-dim);
+            font-size: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        #counter {
+            font-size: 4rem;
+            color: var(--accent);
+            text-shadow: 0 0 15px var(--accent);
+            margin: 10px 0;
+            font-weight: bold;
+        }
+
+        #multipliers {
+            font-size: 0.9rem;
+            color: var(--success);
+            margin-top: 5px;
+        }
+
+        #spacebar-visual {
+            width: 300px;
+            height: 60px;
+            background: linear-gradient(180deg, #222, #111);
+            border: 4px solid #444;
+            border-radius: 10px;
+            box-shadow: 0 8px 0 #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #444;
+            font-size: 1.2rem;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            transition: all 0.05s;
+            cursor: pointer;
+        }
+
+        #spacebar-visual.pressed {
+            transform: translateY(4px);
+            box-shadow: 0 4px 0 #000;
+            border-color: var(--accent-dim);
+            color: var(--accent-dim);
+        }
+
+        /* RIGHT PANEL - Upgrades log */
+        #upgrades-panel {
+            flex: 1;
+            padding: 30px;
+            background: rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+        }
+
+        h2 {
+            margin-top: 0;
+            color: var(--text);
+            text-transform: uppercase;
+            border-bottom: 2px solid var(--accent-dim);
+            padding-bottom: 10px;
+            letter-spacing: 2px;
+        }
+
+        #upgrade-log {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column-reverse; /* Newest at bottom, but scrolled to bottom */
+            gap: 15px;
+            padding-right: 10px;
+        }
+
+        /* Scrollbar styling */
+        #upgrade-log::-webkit-scrollbar { width: 6px; }
+        #upgrade-log::-webkit-scrollbar-track { background: #0a0a0a; }
+        #upgrade-log::-webkit-scrollbar-thumb { background: var(--accent-dim); border-radius: 3px; }
+
+        .log-entry {
+            background: rgba(255,255,255,0.03);
+            padding: 15px;
+            border-radius: 5px;
+            border-left: 3px solid var(--text-dim);
+            animation: slideIn 0.3s ease-out;
+        }
+
+        .log-entry.unlocked {
+            border-left-color: var(--success);
+            background: rgba(57, 255, 20, 0.05);
+        }
+
+        .log-title {
+            font-weight: bold;
+            color: var(--text);
+            margin-bottom: 5px;
+        }
+
+        .log-desc {
+            font-size: 0.85rem;
+            color: var(--text-dim);
+        }
+
+        .log-meta {
+            font-size: 0.8rem;
+            color: var(--accent-dim);
+            margin-top: 5px;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        
+        #win-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            display: none;
+        }
+        
+        #win-screen h1 {
+            font-size: 5rem;
+            color: var(--success);
+            text-shadow: 0 0 20px var(--success);
+            margin: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="core-panel">
+            <div id="stats">
+                <div class="label">Dark Matter Gathered</div>
+                <div id="counter">0</div>
+                <div id="multipliers">
+                    +<span id="cpp-display">1</span> per press
+                    <span id="cps-section" style="display:none; margin-left: 15px;">
+                        (+<span id="cps-display">0</span>/sec)
+                    </span>
+                </div>
+            </div>
+
+            <div id="instruction">
+                PRESS <span style="color:var(--accent)">[SPACEBAR]</span> OR CLICK BELOW
+            </div>
+
+            <div id="spacebar-visual">SPACE</div>
+        </div>
+
+        <div id="upgrades-panel">
+            <h2>System Manifest</h2>
+            <div id="upgrade-log">
+                </div>
+        </div>
+    </div>
+    
+    <div id="win-screen">
+        <h1>UNIVERSE<br>ASCENDED</h1>
+        <p class="label">Total Clicks: 1,000,000</p>
+        <button onclick="location.reload()" style="background:none; border:2px solid var(--accent); color:var(--accent); padding:10px 20px; cursor:pointer; margin-top:20px;">Re-initialize System</button>
+    </div>
+
+<script>
+    // Game State
+    let clicks = 0;
+    let clicksPerPress = 1;
+    let clicksPerSecond = 0;
+
+    // DOM Elements
+    const counterEl = document.getElementById('counter');
+    const cppEl = document.getElementById('cpp-display');
+    const cpsSectionEl = document.getElementById('cps-section');
+    const cpsEl = document.getElementById('cps-display');
+    const spaceVisualEl = document.getElementById('spacebar-visual');
+    const logEl = document.getElementById('upgrade-log');
+
+    // Defines the precise milestones requested
+    const upgradeManifest = [
+        { threshold: 200, title: "Manual Capacitors", desc: "Doubles power generation from manual input.", action: () => { clicksPerPress *= 2; }, triggered: false },
+        { threshold: 1000, title: "Auto-Collector Drone", desc: "Begins passive harvesting of Dark Matter.", action: () => { clicksPerSecond += 5; updateCpsUI(); }, triggered: false },
+        { threshold: 5000, title: "Quantum Keyboard Link", desc: "Triples manual input power.", action: () => { clicksPerPress *= 3; }, triggered: false },
+        { threshold: 10000, title: "Matter Synthesizer V1", desc: "Significant boost to passive collection.", action: () => { clicksPerSecond += 50; updateCpsUI(); }, triggered: false },
+        { threshold: 50000, title: "Wormhole Tap", desc: "Draws energy from adjacent dimensions. Manual power x5.", action: () => { clicksPerPress *= 5; }, triggered: false },
+        { threshold: 100000, title: "AI Overlord Integration", desc: "Optimizes massive passive harvesting.", action: () => { clicksPerSecond += 500; updateCpsUI(); }, triggered: false },
+        { threshold: 500000, title: "Galactic Core Siphon", desc: "The ultimate power source. Both input types multiplied by 10.", action: () => { clicksPerPress *= 10; clicksPerSecond *= 10; updateCpsUI(); }, triggered: false },
+        { threshold: 1000000, title: "Transcendent Ascension", desc: "System limit reached. Escaping simulated reality.", action: () => { winGame(); }, triggered: false }
+    ];
+
+    // Initialize Log with locked upgrades
+    function initLog() {
+        // Add them in reverse order to display future goals
+        for (let i = upgradeManifest.length - 1; i >= 0; i--) {
+            const up = upgradeManifest[i];
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.id = `up-${i}`;
+            entry.innerHTML = `
+                <div class="log-title">[ LOCKED ]</div>
+                <div class="log-desc">Requires ${formatNumber(up.threshold)} Dark Matter</div>
+            `;
+            logEl.appendChild(entry);
+        }
+    }
+
+    // Input Handling (Keydown)
+    window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+            // Prevent scrolling
+            e.preventDefault();
+            
+            // Prevent auto-repeat if holding button
+            if (e.repeat) return; 
+
+            processPress();
+            spaceVisualEl.classList.add('pressed');
+        }
+    });
+
+    // Input Handling (Keyup for visual only)
+    window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') {
+            spaceVisualEl.classList.remove('pressed');
+        }
+    });
+
+    // Handle clicking the visual representation
+    spaceVisualEl.addEventListener('mousedown', () => {
+        processPress();
+        spaceVisualEl.classList.add('pressed');
+    });
+    window.addEventListener('mouseup', () => {
+        spaceVisualEl.classList.remove('pressed');
+    });
+
+    // Core mechanic
+    function processPress() {
+        addClicks(clicksPerPress);
+    }
+
+    function addClicks(amount) {
+        clicks += amount;
+        updateUI();
+        checkMilestones();
+    }
+
+    // Check against the manifest for unlocks
+    function checkMilestones() {
+        upgradeManifest.forEach((up, index) => {
+            if (!up.triggered && clicks >= up.threshold) {
+                up.triggered = true;
+                up.action(); // Apply the bonus
+                unlockLogEntry(index, up);
+                updateUI(); // Refresh multipliers displays
+            }
+        });
+    }
+
+    // UI Updates
+    function updateUI() {
+        counterEl.innerText = formatNumber(Math.floor(clicks));
+        cppEl.innerText = formatNumber(clicksPerPress);
+    }
+
+    function updateCpsUI() {
+        if (clicksPerSecond > 0) {
+            cpsSectionEl.style.display = 'inline';
+            cpsEl.innerText = formatNumber(clicksPerSecond);
+        }
+    }
+
+    // Log manipulation
+    function unlockLogEntry(index, data) {
+        const entry = document.getElementById(`up-${index}`);
+        entry.classList.add('unlocked');
+        entry.innerHTML = `
+            <div class="log-title"> ${data.title} ONLINE</div>
+            <div class="log-desc">${data.desc}</div>
+            <div class="log-meta">Acquired at ${formatNumber(data.threshold)} DM</div>
+        `;
+        // Scroll to the bottom to see the new entry
+        logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    // Helper: format large numbers
+    function formatNumber(num) {
+        return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    }
+
+    // Game Loop for Auto-clicks (runs every 100ms for smoother counting)
+    setInterval(() => {
+        if (clicksPerSecond > 0) {
+            addClicks(clicksPerSecond / 10);
+        }
+    }, 100);
+
+    function winGame() {
+        document.getElementById('win-screen').style.display = 'flex';
+    }
+
+    // Start
+    initLog();
+    updateUI();
+
+</script>
+</body>
+</html>
